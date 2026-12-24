@@ -1,0 +1,32 @@
+\documentclass[10pt]{article}\usepackage{paper}\begin{document}
+\papertitle{Is It Worth Writing Your Own Attention Kernel?}{Five versions of causal attention on an Apple GPU}
+\begin{abstract}
+Attention dominates the cost of long sequences, and every infrastructure team wonders whether a custom kernel would beat the framework. We write causal attention in Metal from the textbook loop to a tiled kernel using matrix instructions, and compare it with MLX's own fused kernel. Tiling brings a factor of 35 over the textbook version and of about 3 over the composed matrix-product version, with memory linear instead of quadratic in length. A head twice as wide first destroys that gain; cutting it into register-sized slices recovers it, 2.8 times faster. The library kernel still wins by 1.3 to 1.7 times on sequences of 1\,024 tokens or more. Our recommendation is to use it, and to know why.
+\end{abstract}
+\section{The dilemma}
+Custom kernels cost weeks and must be maintained for each chip. Framework kernels are free but opaque. The useful question is how far a competent team gets, and what remains out of reach.
+\begin{figure}[H]\centering\begin{tikzpicture}[node distance=6mm and 6mm]
+\node[rbox](v0){\textbf{v0} textbook\\one thread per query\\scalar loops};\node[obox,right=of v0](v1){\textbf{v1}\\4-wide vectors\\blocks of 8 keys};\node[box,right=of v1](v2){\textbf{v2}\\$8\times8$ matrix tiles\\query in registers};\node[obox,right=of v2](v3){\textbf{v3}\\loops swapped\\queries reloaded};\node[gbox,right=of v3](v4){\textbf{v4}\\slices of 64\\registers + reuse};
+\draw[ar](v0)--(v1);\draw[ar](v1)--(v2);\draw[ar,dashed](v2)--node[above,font=\tiny]{fails}(v3);\draw[ar](v3)--(v4);
+\end{tikzpicture}\caption{The five kernels. Each one answers a bottleneck measured on the previous one.}\end{figure}
+\section{Method}
+For each head, $O_i=\sum_{j\le i}\mathrm{softmax}_j(q_i\cdot k_j/\sqrt D)\,v_j$. All our kernels fuse the three steps and keep a running maximum, so the $L\times L$ score matrix is never stored. In v2 and v4, a group of 32 threads handles 8 queries against tiles of 32 or 64 keys with hardware $8\times8$ matrix products. References are MLX's \texttt{scaled\_dot\_product\_attention} and the ``composed'' version (matrix product, softmax, matrix product). Every kernel was checked against double precision: relative error about $3\cdot10^{-7}$ in 32 bits. We count $4HD\cdot L(L+1)/2$ operations, i.e.\ only the causal half.
+\section{Results}
+\fig{perf.pdf}{Throughput in single precision. Left: 16 heads of width 64. Middle: 8 heads of width 128. Right: extra memory. The dotted line is the speed of a plain $4096^2$ matrix product.}
+\begin{table}[H]\centering\small\caption{Time in milliseconds. v0, v1 and v3 are shown up to $L=2048$.}\input{../results/perf.tex}\end{table}
+\textbf{Tiling is worth 35.} The textbook loop runs at 25\,GFLOP/s, about 1\,\% of the chip's matrix-product speed (2\,150 to 2\,190\,GFLOP/s). Matrix instructions and register reuse bring it to about 1\,000.
+
+\textbf{Registers set the tile shape.} With $D=128$, v2 falls from 966 to 260\,GFLOP/s. Its 32 register tiles, 16 for the query and 16 for the accumulator, probably no longer fit; Metal does not expose spilling, so this is an inference. Our first remedy (v3) reloaded each query tile for a single use and was slower still. The second (v4) applies the classic matrix-product recipe: cut the width into slices of 64 and amortise each reload over all keys of the tile. It is 2.8 times faster than v2.
+
+\textbf{What the library still does better.} MLX leads by 1.3 to 1.5 times at $D=64$ and 1.4 to 1.7 at $D=128$ for $L\ge1024$. We did not reproduce its scheduling.
+
+\textbf{Half precision.} Sixteen-bit storage makes our kernels 1.3 to 1.5 times faster. The error is $2\cdot10^{-3}$, against $2\cdot10^{-4}$ for MLX, since we also accumulate in 16 bits.
+\begin{finding}\begin{itemize}[leftmargin=1.2em]\item Standard attention: use the fused library kernel. Never compose it from separate products beyond about 1\,000 tokens: 3 to 5 times slower, with quadratic memory.\item Write a kernel when the operation is \emph{not} in the library (a new mask, a new score). Expect about 60 to 75\,\% of library speed.\item Design it around registers first; vectorising alone gives only a factor of 6.\end{itemize}\end{finding}
+\section{Limitations}
+One chip, random inputs, no batching across requests, no sliding window. Tile sizes were chosen by trying four combinations per case. The peak reference is a measured matrix product, not a documented limit.
+\section{Reproducibility}
+\texttt{src/kern.py} (kernels and accuracy test), \texttt{src/perf.py}. Medians of 7 runs, MLX 0.33. Next step: the same slicing in CUDA.
+\begin{thebibliography}{9}\small
+\bibitem{fa} T. Dao et al., FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness, \emph{NeurIPS}, 2022.
+\bibitem{goto} K. Goto, R. van de Geijn, Anatomy of High-Performance Matrix Multiplication, \emph{ACM Trans. Mathematical Software}, 2008.
+\end{thebibliography}\end{document}

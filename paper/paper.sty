@@ -1,0 +1,17 @@
+\ProvidesPackage{paper}
+\usepackage[a4paper,margin=2.1cm]{geometry}\usepackage[T1]{fontenc}\usepackage{newtxtext,newtxmath}\usepackage{microtype}
+\usepackage{graphicx,booktabs,xcolor,tikz,amsmath,titlesec,caption,enumitem,multicol,float}\usepackage[most]{tcolorbox}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,calc}
+\definecolor{pblue}{HTML}{1F5FA8}\definecolor{porange}{HTML}{D9731A}\definecolor{pgreen}{HTML}{2E8B57}\definecolor{pred}{HTML}{B8323A}\definecolor{ppurple}{HTML}{6A4C93}\definecolor{pgrey}{HTML}{6B7280}
+\usepackage[colorlinks,allcolors=pblue]{hyperref}
+\titleformat{\section}{\large\bfseries\color{pblue}}{\thesection}{.6em}{}\titleformat{\subsection}{\bfseries\color{pblue}}{\thesubsection}{.6em}{}
+\titlespacing*{\section}{0pt}{1.1em}{.4em}\captionsetup{font=small,labelfont={bf,color=pblue}}\setlist{itemsep=1pt,topsep=3pt}
+\newtcolorbox{finding}[1][Decision rule]{colback=pblue!5,colframe=pblue,boxrule=.6pt,arc=2pt,fonttitle=\bfseries,title=#1,left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newtcolorbox{absbox}{colback=pgrey!7,colframe=pgrey!7,arc=2pt,left=8pt,right=8pt,top=5pt,bottom=5pt}
+\newcommand{\papertitle}[2]{\begin{center}{\LARGE\bfseries\color{pblue}#1\par}\vspace{.6em}{\large Yahdhih Abdel Wedoud}\\[.15em]{\small ENSIIE and M2 High Performance Computing and Simulation, Universit\'e Paris-Saclay}\\[.15em]{\small\color{pgrey}#2}\end{center}}
+\renewenvironment{abstract}{\begin{absbox}\small\textbf{\color{pblue}Abstract.} }{\end{absbox}}
+\tikzset{box/.style={draw=pblue,fill=pblue!8,rounded corners=2pt,align=center,font=\footnotesize,inner sep=5pt},obox/.style={box,draw=porange,fill=porange!10},gbox/.style={box,draw=pgreen,fill=pgreen!10},rbox/.style={box,draw=pred,fill=pred!8},ar/.style={-{Stealth},thick,color=pgrey}}
+\newcommand{\fig}[3][\linewidth]{\begin{figure}[H]\centering\includegraphics[width=#1]{../figures/#2}\caption{#3}\end{figure}}
+\newcommand{\tab}[2]{\begin{table}[H]\centering\small\caption{#2}\input{../results/#1.tex}\end{table}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{.45em plus .1em}
+\AtBeginDocument{\let\oldbib\thebibliography\def\thebibliography#1{\oldbib{#1}\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}}}

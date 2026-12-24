@@ -1,0 +1,9 @@
+# LaTeX and build leftovers
+paper/*
+!paper/paper.tex
+!paper/paper.pdf
+!paper/paper.sty
+__pycache__/
+.DS_Store
+*.log
+*.so
